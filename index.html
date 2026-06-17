@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consent Mode v2 — Advanced Mode Test</title>
+
+  <!--
+    ============================================================
+    STEP 1 — Set consent DEFAULTS before gtag.js loads.
+    This is what makes it "Advanced" mode:
+    gtag.js still loads and fires cookieless pings even when denied.
+    ============================================================
+  -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+
+    gtag('consent', 'default', {
+      analytics_storage:     'denied',
+      ad_storage:            'denied',
+      ad_user_data:          'denied',
+      ad_personalization:    'denied',
+      functionality_storage: 'denied',
+      wait_for_update:       500   // wait up to 500ms for user choice before firing
+    });
+  </script>
+
+  <!--
+    STEP 2 — Load gtag.js (replace G-XXXXXXXXXX with your Measurement ID)
+    In Advanced mode this loads regardless of consent state.
+  -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+
+  <!--
+    STEP 3 — Configure GA4
+  -->
+  <script>
+    const GA4_ID = 'G-XXXXXXXXXX'; // ← replace this after creating the GA4 property
+    gtag('js', new Date());
+    gtag('config', GA4_ID, {
+      send_page_view: true  // fires immediately as a cookieless ping when consent is denied
+    });
+  </script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f5;
+      color: #1a1a1a;
+      min-height: 100vh;
+    }
+
+    /* ── Page content ── */
+    .page {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 48px 24px 200px;
+    }
+
+    h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 8px; }
+    .subtitle { color: #666; font-size: 0.95rem; margin-bottom: 40px; }
+
+    .card {
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 16px; color: #333; }
+
+    .flow {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .step {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: #fafafa;
+      border: 1px solid #ebebeb;
+      font-size: 0.875rem;
+    }
+
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #1a73e8;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .step-body strong { display: block; margin-bottom: 2px; }
+    .step-body span { color: #666; }
+
+    /* ── Debug panel ── */
+    .debug {
+      background: #111;
+      color: #e0e0e0;
+      border-radius: 12px;
+      padding: 20px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.8rem;
+    }
+
+    .debug h2 { font-size: 0.85rem; color: #aaa; margin-bottom: 14px; letter-spacing: 0.05em; text-transform: uppercase; }
+
+    .consent-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .consent-item {
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: #1e1e1e;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .consent-item .label { color: #aaa; font-size: 0.75rem; }
+
+    .badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .badge.denied  { background: #7f1d1d; color: #fca5a5; }
+    .badge.granted { background: #14532d; color: #86efac; }
+
+    .log-area {
+      background: #0d0d0d;
+      border-radius: 6px;
+      padding: 12px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .log-entry {
+      padding: 3px 0;
+      border-bottom: 1px solid #1e1e1e;
+      line-height: 1.5;
+    }
+
+    .log-entry:last-child { border-bottom: none; }
+    .log-time { color: #555; }
+    .log-type { color: #60a5fa; font-weight: 700; }
+    .log-type.update { color: #34d399; }
+    .log-type.hit { color: #f59e0b; }
+    .log-msg { color: #d1d5db; }
+
+    .ping-indicator {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      background: #1e1e1e;
+      font-size: 0.78rem;
+      color: #aaa;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ping-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #555;
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+
+    .ping-dot.cookieless { background: #f59e0b; }
+    .ping-dot.full       { background: #34d399; }
+
+    /* ── Cookie popup ── */
+    .popup-overlay {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      width: 360px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.18);
+      padding: 20px;
+      z-index: 1000;
+      transform: translateY(0);
+      opacity: 1;
+      transition: transform 0.32s cubic-bezier(.22,1,.36,1), opacity 0.24s ease;
+    }
+
+    .popup-overlay.hidden {
+      transform: translateY(calc(100% + 32px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .popup-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .popup-icon { font-size: 1.4rem; }
+    .popup-title { font-weight: 700; font-size: 0.95rem; color: #111; }
+
+    .popup-desc {
+      font-size: 0.82rem;
+      color: #444;
+      line-height: 1.6;
+      margin-bottom: 14px;
+    }
+
+    .popup-toggles { margin-bottom: 14px; }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 0.8rem;
+      color: #333;
+      gap: 8px;
+    }
+
+    .toggle-row:last-child { border-bottom: none; }
+
+    .toggle {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .toggle input { opacity: 0; width: 0; height: 0; }
+
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: #ccc;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .toggle-slider::before {
+      content: '';
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+
+    .toggle input:checked + .toggle-slider { background: #1a73e8; }
+    .toggle input:checked + .toggle-slider::before { transform: translateX(16px); }
+
+    .popup-footer {
+      font-size: 0.75rem;
+      color: #666;
+      margin-bottom: 14px;
+    }
+
+    .popup-footer a { color: #1a73e8; text-decoration: none; }
+
+    .popup-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn {
+      height: 38px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .btn:hover { opacity: 0.85; }
+    .btn-decline { background: #f0f0f0; color: #333; border: 1px solid #ddd; }
+    .btn-accept  { background: #1a73e8; color: #fff; }
+
+    .reset-btn {
+      display: block;
+      margin: 0 auto;
+      padding: 8px 20px;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      color: #555;
+    }
+
+    .reset-btn:hover { background: #f5f5f5; }
+
+    @media (max-width: 420px) {
+      .popup-overlay { left: 12px; right: 12px; width: auto; }
+      .consent-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="page">
+  <h1>GA4 Advanced Consent Mode — Test Page</h1>
+  <p class="subtitle">
+    Demonstrates that GA4 fires a <strong>cookieless ping</strong> even when the user declines,
+    enabling session modeling without storing personal data.
+  </p>
+
+  <!-- How it works -->
+  <div class="card">
+    <h2>How Advanced Consent Mode works</h2>
+    <div class="flow">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <strong>Page loads — consent defaults set to "denied"</strong>
+          <span>gtag('consent', 'default', { analytics_storage: 'denied', ... }) fires before gtag.js</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <strong>gtag.js loads and fires a cookieless ping immediately</strong>
+          <span>No cookies set, no user ID — just an anonymous signal GA4 uses for modeling</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <strong>User sees the consent popup (wait_for_update: 500ms)</strong>
+          <span>GA4 held the hit for up to 500ms waiting for a consent update</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4a</div>
+        <div class="step-body">
+          <strong>User accepts → gtag('consent', 'update', { ... granted })</strong>
+          <span>Full session tracking resumes: cookies set, user ID attached</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4b</div>
+        <div class="step-body">
+          <strong>User declines → consent stays denied</strong>
+          <span>GA4 uses the cookieless ping for session count modeling only — no personal data</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Debug panel -->
+  <div class="debug">
+    <h2>🔍 Consent State &amp; Event Log</h2>
+
+    <div class="consent-grid">
+      <div class="consent-item">
+        <span class="label">analytics_storage</span>
+        <span class="badge denied" id="badge-analytics">denied</span>
+      </div>
+      <div class="consent-item">
+        <span class="label">ad_storage</span>
+        <span class="badge denied" id="badge-ads">denied</span>
+      </div>
+      <div class="consent-item">
+        <span class="label">ad_user_data</span>
+        <span class="badge denied" id="badge-user-data">denied</span>
+      </div>
+      <div class="consent-item">
+        <span class="label">ad_personalization</span>
+        <span class="badge denied" id="badge-personalization">denied</span>
+      </div>
+      <div class="consent-item">
+        <span class="label">functionality_storage</span>
+        <span class="badge denied" id="badge-functionality">denied</span>
+      </div>
+      <div class="consent-item">
+        <span class="label">GA4 hit type</span>
+        <span class="badge denied" id="badge-hit-type">cookieless</span>
+      </div>
+    </div>
+
+    <div class="log-area" id="event-log">
+      <div class="log-entry">
+        <span class="log-time">[init]</span>
+        <span class="log-type"> CONSENT DEFAULT </span>
+        <span class="log-msg">all → denied | wait_for_update: 500ms</span>
+      </div>
+    </div>
+
+    <div class="ping-indicator">
+      <div class="ping-dot cookieless" id="ping-dot"></div>
+      <span id="ping-label">Cookieless ping sent — GA4 will model this session (no cookies set)</span>
+    </div>
+  </div>
+
+  <br />
+  <button class="reset-btn" onclick="resetConsent()">↺ Reset consent (show popup again)</button>
+</div>
+
+<!-- ── Cookie consent popup ── -->
+<div class="popup-overlay" id="consent-popup">
+  <div class="popup-header">
+    <span class="popup-icon">🍪</span>
+    <span class="popup-title">Cookie &amp; Privacy Settings</span>
+  </div>
+  <p class="popup-desc">
+    Cookies help us remember your preferences and show you relevant ads.
+    You can choose which types to allow below.
+  </p>
+
+  <div class="popup-toggles">
+    <div class="toggle-row">
+      <span>Remember settings &amp; preferences</span>
+      <label class="toggle">
+        <input type="checkbox" id="toggle-functionality" checked />
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="toggle-row">
+      <span>Improve service quality &amp; analytics</span>
+      <label class="toggle">
+        <input type="checkbox" id="toggle-analytics" checked />
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="toggle-row">
+      <span>Personalised ads &amp; promotions</span>
+      <label class="toggle">
+        <input type="checkbox" id="toggle-ads" checked />
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <p class="popup-footer">
+    Learn more in our <a href="#">Privacy Policy</a>.
+  </p>
+
+  <div class="popup-buttons">
+    <button class="btn btn-decline" onclick="handleDecline()">Decline</button>
+    <button class="btn btn-accept"  onclick="handleAccept()">Accept All</button>
+  </div>
+</div>
+
+<script>
+  // ── Helpers ──────────────────────────────────────────────────────────
+
+  const STORAGE_KEY = 'consent_test_v1';
+
+  function log(type, msg, cssClass = '') {
+    const area = document.getElementById('event-log');
+    const now = new Date().toLocaleTimeString();
+    const el = document.createElement('div');
+    el.className = 'log-entry';
+    el.innerHTML = `<span class="log-time">[${now}]</span> <span class="log-type ${cssClass}"> ${type} </span> <span class="log-msg">${msg}</span>`;
+    area.appendChild(el);
+    area.scrollTop = area.scrollHeight;
+  }
+
+  function updateBadge(id, value) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = value;
+    el.className = `badge ${value}`;
+  }
+
+  function setConsentUI(state) {
+    updateBadge('badge-analytics',      state.analytics_storage);
+    updateBadge('badge-ads',            state.ad_storage);
+    updateBadge('badge-user-data',      state.ad_user_data);
+    updateBadge('badge-personalization',state.ad_personalization);
+    updateBadge('badge-functionality',  state.functionality_storage);
+
+    const isGranted = state.analytics_storage === 'granted';
+    const dot   = document.getElementById('ping-dot');
+    const label = document.getElementById('ping-label');
+    const hitBadge = document.getElementById('badge-hit-type');
+
+    if (isGranted) {
+      dot.className   = 'ping-dot full';
+      label.textContent = 'Full tracking active — cookies set, user ID attached';
+      hitBadge.textContent = 'full hit';
+      hitBadge.className   = 'badge granted';
+    } else {
+      dot.className   = 'ping-dot cookieless';
+      label.textContent = 'Cookieless ping only — GA4 will model this session (no cookies set)';
+      hitBadge.textContent = 'cookieless';
+      hitBadge.className   = 'badge denied';
+    }
+  }
+
+  function hidePopup() {
+    document.getElementById('consent-popup').classList.add('hidden');
+  }
+
+  function showPopup() {
+    document.getElementById('consent-popup').classList.remove('hidden');
+  }
+
+  // ── Consent handlers ─────────────────────────────────────────────────
+
+  function handleAccept() {
+    const analyticsGranted = document.getElementById('toggle-analytics').checked;
+    const adsGranted       = document.getElementById('toggle-ads').checked;
+    const funcGranted      = document.getElementById('toggle-functionality').checked;
+
+    const allGranted = analyticsGranted && adsGranted && funcGranted;
+
+    const update = {
+      analytics_storage:     analyticsGranted ? 'granted' : 'denied',
+      ad_storage:            adsGranted        ? 'granted' : 'denied',
+      ad_user_data:          adsGranted        ? 'granted' : 'denied',
+      ad_personalization:    adsGranted        ? 'granted' : 'denied',
+      functionality_storage: funcGranted       ? 'granted' : 'denied',
+    };
+
+    gtag('consent', 'update', update);
+
+    const action = allGranted ? 'accept_all' : 'accept_partial';
+    gtag('event', 'consent_action', { action });
+
+    setConsentUI(update);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...update, savedAt: Date.now() }));
+    hidePopup();
+
+    log('CONSENT UPDATE', `action=${action} | analytics=${update.analytics_storage} | ads=${update.ad_storage}`, 'update');
+    log('GA4 EVENT', `consent_action { action: "${action}" }`, 'hit');
+  }
+
+  function handleDecline() {
+    const update = {
+      analytics_storage:     'denied',
+      ad_storage:            'denied',
+      ad_user_data:          'denied',
+      ad_personalization:    'denied',
+      functionality_storage: 'denied',
+    };
+
+    // No gtag consent update needed — defaults are already denied.
+    // GA4 already fired a cookieless ping on page load.
+    // We still fire a custom event to record the decline action.
+    gtag('event', 'consent_action', { action: 'deny_all' });
+
+    setConsentUI(update);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...update, savedAt: Date.now() }));
+    hidePopup();
+
+    log('CONSENT UPDATE', 'action=deny_all | all → denied (no gtag update needed, defaults held)', 'update');
+    log('GA4 EVENT', 'consent_action { action: "deny_all" } — fired as cookieless event', 'hit');
+  }
+
+  function resetConsent() {
+    localStorage.removeItem(STORAGE_KEY);
+    // Reset badges
+    ['badge-analytics','badge-ads','badge-user-data','badge-personalization','badge-functionality'].forEach(id => {
+      updateBadge(id, 'denied');
+    });
+    updateBadge('badge-hit-type', 'cookieless');
+    document.getElementById('ping-dot').className = 'ping-dot cookieless';
+    document.getElementById('ping-label').textContent = 'Cookieless ping sent — GA4 will model this session (no cookies set)';
+    ['toggle-analytics','toggle-ads','toggle-functionality'].forEach(id => {
+      document.getElementById(id).checked = true;
+    });
+    log('RESET', 'Consent cleared from localStorage — popup restored', '');
+    showPopup();
+  }
+
+  // ── Init ─────────────────────────────────────────────────────────────
+
+  (function init() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        // Re-apply saved consent on return visits
+        gtag('consent', 'update', parsed);
+        setConsentUI(parsed);
+        hidePopup();
+        log('CONSENT RESTORED', `from localStorage | analytics=${parsed.analytics_storage} | ads=${parsed.ad_storage}`, 'update');
+        log('GA4 HIT', parsed.analytics_storage === 'granted' ? 'Full page_view hit sent' : 'Cookieless page_view sent (modeled session)', 'hit');
+      } catch(e) {
+        showPopup();
+      }
+    } else {
+      // First visit — popup shown after short delay
+      setTimeout(showPopup, 400);
+      log('GA4 HIT', 'Cookieless page_view fired (consent pending, wait_for_update=500ms)', 'hit');
+    }
+  })();
+</script>
+
+</body>
+</html>
